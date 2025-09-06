@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NIFTY 50 Trading System</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <script src="https://unpkg.com/lightweight-charts/dist/lightweight-charts.standalone.production.js"></script>
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="loading-screen">
+        <div class="loading-spinner"></div>
+        <p>Loading NIFTY 50 Trading System...</p>
+    </div>
+
+    <!-- Main Application -->
+    <div id="app" class="app-container" style="display: none;">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-left">
+                <h1 class="app-title">NIFTY 50 Trading System</h1>
+                <div class="connection-status" id="connection-status">
+                    <span class="status-dot connecting"></span>
+                    <span class="status-text">Connecting...</span>
+                </div>
+            </div>
+            
+            <div class="header-right">
+                <div class="system-time" id="system-time"></div>
+                <div class="market-status" id="market-status">
+                    <span class="market-indicator"></span>
+                    <span class="market-text">Market Closed</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="nav-tabs">
+            <button class="nav-tab active" data-tab="dashboard">Dashboard</button>
+            <button class="nav-tab" data-tab="trading">Trading</button>
+            <button class="nav-tab" data-tab="positions">Positions</button>
+            <button class="nav-tab" data-tab="patterns">Patterns</button>
+            <button class="nav-tab" data-tab="system">System</button>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Dashboard Tab -->
+            <div id="dashboard-tab" class="tab-content active">
+                <div class="dashboard-grid">
+                    <!-- Key Metrics -->
+                    <div class="metrics-panel">
+                        <h3>Key Metrics</h3>
+                        <div class="metrics-grid">
+                            <div class="metric-card">
+                                <div class="metric-value" id="total-pnl">₹0.00</div>
+                                <div class="metric-label">Total P&L</div>
+                                <div class="metric-change" id="pnl-change">+0.00%</div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-value" id="active-positions">0</div>
+                                <div class="metric-label">Active Positions</div>
+                                <div class="metric-change" id="positions-change">0</div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-value" id="daily-trades">0</div>
+                                <div class="metric-label">Today's Trades</div>
+                                <div class="metric-change" id="trades-change">0</div>
+                            </div>
+                            <div class="metric-card">
+                                <div class="metric-value" id="win-rate">0%</div>
+                                <div class="metric-label">Win Rate</div>
+                                <div class="metric-change" id="winrate-change">0%</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chart Panel -->
+                    <div class="chart-panel">
+                        <div class="panel-header">
+                            <h3 id="chart-title">Market Overview</h3>
+                            <div class="chart-controls">
+                                <select id="symbol-selector" class="form-select">
+                                    <option value="">Select Symbol...</option>
+                                </select>
+                                <button class="btn btn-sm" id="fullscreen-chart">⛶</button>
+                            </div>
+                        </div>
+                        <div id="main-chart" class="chart-container"></div>
+                    </div>
+
+                    <!-- Recent Activity -->
+                    <div class="activity-panel">
+                        <h3>Recent Activity</h3>
+                        <div class="activity-list" id="recent-activity">
+                            <div class="no-data">No recent activity</div>
+                        </div>
+                    </div>
+
+                    <!-- System Status -->
+                    <div class="status-panel">
+                        <h3>System Status</h3>
+                        <div class="status-grid">
+                            <div class="status-item">
+                                <span class="status-label">Trading</span>
+                                <span class="status-value" id="trading-status">Stopped</span>
+                            </div>
+                            <div class="status-item">
+                                <span class="status-label">Risk Monitor</span>
+                                <span class="status-value" id="risk-status">Active</span>
+                            </div>
+                            <div class="status-item">
+                                <span class="status-label">Data Feed</span>
+                                <span class="status-value" id="data-status">Connected</span>
+                            </div>
+                            <div class="status-item">
+                                <span class="status-label">Patterns</span>
+                                <span class="status-value" id="patterns-count">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trading Tab -->
+            <div id="trading-tab" class="tab-content">
+                <div class="trading-grid">
+                    <!-- Control Panel -->
+                    <div class="control-panel">
+                        <h3>Trading Control</h3>
+                        <div class="control-buttons">
+                            <button id="start-trading" class="btn btn-success">Start Trading</button>
+                            <button id="stop-trading" class="btn btn-warning">Stop Trading</button>
+                            <button id="emergency-stop" class="btn btn-danger">Emergency Stop</button>
+                        </div>
+                        
+                        <div class="trading-params">
+                            <h4>Parameters</h4>
+                            <div class="param-group">
+                                <label>Max Positions:</label>
+                                <input type="number" id="max-positions" class="form-input" value="5">
+                            </div>
+                            <div class="param-group">
+                                <label>Risk per Trade:</label>
+                                <input type="number" id="risk-per-trade" class="form-input" value="2" step="0.1">
+                                <span class="param-unit">%</span>
+                            </div>
+                            <div class="param-group">
+                                <label>Max Daily Loss:</label>
+                                <input type="number" id="max-daily-loss" class="form-input" value="10000">
+                                <span class="param-unit">₹</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Manual Trading -->
+                    <div class="manual-trading">
+                        <h3>Manual Trading</h3>
+                        <div class="manual-form">
+                            <div class="form-group">
+                                <label>Symbol:</label>
+                                <select id="manual-symbol" class="form-select">
+                                    <option value="">Select Symbol...</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Signal Type:</label>
+                                <select id="signal-type" class="form-select">
+                                    <option value="BREAKOUT_LONG">Breakout Long</option>
+                                    <option value="BREAKOUT_SHORT">Breakout Short</option>
+                                    <option value="REVERSAL_LONG">Reversal Long</option>
+                                    <option value="REVERSAL_SHORT">Reversal Short</option>
+                                </select>
+                            </div>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label>Entry Price:</label>
+                                    <input type="number" id="entry-price" class="form-input" step="0.01">
+                                </div>
+                                <div class="form-group">
+                                    <label>Stop Loss:</label>
+                                    <input type="number" id="stop-loss" class="form-input" step="0.01">
+                                </div>
+                                <div class="form-group">
+                                    <label>Target:</label>
+                                    <input type="number" id="target-price" class="form-input" step="0.01">
+                                </div>
+                            </div>
+                            <div class="form-actions">
+                                <button id="simulate-trade" class="btn btn-secondary">Simulate</button>
+                                <button id="execute-trade" class="btn btn-primary">Execute Trade</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Signals List -->
+                    <div class="signals-panel">
+                        <h3>Recent Signals</h3>
+                        <div class="signals-list" id="signals-list">
+                            <div class="no-data">No recent signals</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Positions Tab -->
+            <div id="positions-tab" class="tab-content">
+                <div class="positions-container">
+                    <div class="positions-header">
+                        <h3>Active Positions</h3>
+                        <div class="positions-actions">
+                            <button id="close-all-positions" class="btn btn-warning">Close All</button>
+                            <button id="refresh-positions" class="btn btn-secondary">Refresh</button>
+                        </div>
+                    </div>
+                    
+                    <div class="positions-table-container">
+                        <table class="positions-table" id="positions-table">
+                            <thead>
+                                <tr>
+                                    <th>Symbol</th>
+                                    <th>Type</th>
+                                    <th>Entry</th>
+                                    <th>Current</th>
+                                    <th>Stop Loss</th>
+                                    <th>Target</th>
+                                    <th>Qty</th>
+                                    <th>P&L</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="positions-tbody">
+                                <tr class="no-data-row">
+                                    <td colspan="9">No active positions</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="trade-history">
+                        <h3>Trade History</h3>
+                        <div class="history-filters">
+                            <select id="history-period" class="form-select">
+                                <option value="1">Last 24 Hours</option>
+                                <option value="7">Last 7 Days</option>
+                                <option value="30">Last 30 Days</option>
+                            </select>
+                            <select id="history-status" class="form-select">
+                                <option value="">All Trades</option>
+                                <option value="CLOSED">Closed Only</option>
+                                <option value="OPEN">Open Only</option>
+                            </select>
+                        </div>
+                        <div class="history-list" id="trade-history">
+                            <div class="no-data">No trade history</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Patterns Tab -->
+            <div id="patterns-tab" class="tab-content">
+                <div class="patterns-container">
+                    <div class="patterns-header">
+                        <h3>Consolidation Patterns</h3>
+                        <div class="patterns-filters">
+                            <select id="pattern-symbol-filter" class="form-select">
+                                <option value="">All Symbols</option>
+                            </select>
+                            <button id="scan-patterns" class="btn btn-primary">Scan Patterns</button>
+                        </div>
+                    </div>
+                    
+                    <div class="patterns-grid" id="patterns-grid">
+                        <div class="no-data">No patterns detected</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- System Tab -->
+            <div id="system-tab" class="tab-content">
+                <div class="system-grid">
+                    <!-- System Status -->
+                    <div class="system-status">
+                        <h3>System Status</h3>
+                        <div class="status-details" id="system-status-details">
+                            <div class="loading">Loading system status...</div>
+                        </div>
+                    </div>
+
+                    <!-- Performance Metrics -->
+                    <div class="performance-panel">
+                        <h3>Performance</h3>
+                        <div class="performance-metrics" id="performance-metrics">
+                            <div class="loading">Loading performance data...</div>
+                        </div>
+                    </div>
+
+                    <!-- System Logs -->
+                    <div class="logs-panel">
+                        <h3>System Logs</h3>
+                        <div class="logs-controls">
+                            <select id="log-level" class="form-select">
+                                <option value="">All Levels</option>
+                                <option value="ERROR">Errors</option>
+                                <option value="WARNING">Warnings</option>
+                                <option value="INFO">Info</option>
+                            </select>
+                            <button id="clear-logs" class="btn btn-secondary">Clear</button>
+                        </div>
+                        <div class="logs-container" id="system-logs">
+                            <div class="no-data">No logs available</div>
+                        </div>
+                    </div>
+
+                    <!-- Configuration -->
+                    <div class="config-panel">
+                        <h3>Configuration</h3>
+                        <div class="config-details" id="config-details">
+                            <div class="loading">Loading configuration...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="modal-overlay" class="modal-overlay">
+        <div class="modal" id="confirmation-modal">
+            <div class="modal-header">
+                <h4 id="modal-title">Confirm Action</h4>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="modal-message">Are you sure you want to perform this action?</p>
+            </div>
+            <div class="modal-footer">
+                <button id="modal-cancel" class="btn btn-secondary">Cancel</button>
+                <button id="modal-confirm" class="btn btn-primary">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Scripts -->
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
