@@ -21,6 +21,14 @@ from app.strategies.consolidation_breakout import (
     BoxBreakoutDirection
 )
 
+# RL Integration
+try:
+    from app.rl_core.rl_integration_service import rl_integration_service
+    RL_INTEGRATION_AVAILABLE = True
+except ImportError:
+    RL_INTEGRATION_AVAILABLE = False
+    rl_integration_service = None
+
 logger = get_logger(__name__)
 
 class StrategyManager:
@@ -63,6 +71,14 @@ class StrategyManager:
             
             self.is_active = True
             logger.info("Starting strategy execution")
+            
+            # Initialize RL integration service if available
+            if RL_INTEGRATION_AVAILABLE and rl_integration_service:
+                try:
+                    await rl_integration_service.initialize()
+                    logger.info("RL integration service initialized")
+                except Exception as e:
+                    logger.warning(f"RL integration service initialization failed: {e}")
             
             # Initialize strategy statistics
             await self._update_strategy_statistics()
@@ -122,6 +138,20 @@ class StrategyManager:
                 return []
             
             generated_signals = []
+            
+            # RL Integration Hook - Process candle through RL pipeline if enabled
+            if RL_INTEGRATION_AVAILABLE and settings.rl.RL_ENABLED and rl_integration_service:
+                try:
+                    rl_decision = await rl_integration_service.process_candle_update(symbol, candle)
+                    if rl_decision:
+                        logger.info(f"RL decision processed for {symbol}",
+                                   strategy_signal=rl_decision.strategy_signal,
+                                   ai_decision=rl_decision.ai_decision.name,
+                                   decision_confidence=rl_decision.decision_confidence)
+                except Exception as e:
+                    logger.error(f"RL integration failed for {symbol}", error=str(e))
+            
+            # Continue with traditional strategy processing
             
             # Process through consolidation breakout strategy
             try:

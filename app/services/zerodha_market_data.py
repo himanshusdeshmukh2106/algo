@@ -159,10 +159,20 @@ class ZerodhaMarketDataProvider(MarketDataProvider):
             to_date = datetime.now()
             from_date = to_date - timedelta(minutes=periods + 10)  # Extra buffer
             
+            logger.info(f"Fetching historical data for {symbol} from {from_date} to {to_date}")
+            
             with PerformanceMonitor(logger, "zerodha_fetch_historical_data") as monitor:
-                candles = await self.zerodha_client.get_historical_data(
-                    symbol, from_date, to_date, "minute"
-                )
+                # Use the zerodha client directly instead of the provider
+                from app.services.zerodha_client import get_zerodha_client
+                zerodha_client = get_zerodha_client()
+                
+                if zerodha_client:
+                    candles = await zerodha_client.get_historical_data(
+                        symbol, from_date, to_date, "minute"
+                    )
+                else:
+                    logger.error("Zerodha client not available")
+                    return []
                 
                 # Limit to requested periods
                 if len(candles) > periods:
@@ -317,7 +327,7 @@ class ZerodhaMarketDataService:
     def __init__(self):
         self.zerodha_provider: Optional[ZerodhaMarketDataProvider] = None
         self.error_handler = ErrorHandler(logger, "ZerodhaMarketDataService")
-        
+    
     def initialize_zerodha_provider(self, zerodha_client: ZerodhaKiteClient):
         """Initialize Zerodha market data provider"""
         self.zerodha_provider = ZerodhaMarketDataProvider(zerodha_client)

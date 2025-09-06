@@ -6,7 +6,7 @@ data retrieval, trade management, and Zerodha integration.
 """
 
 from fastapi import APIRouter
-from app.api.endpoints import strategy, trades, system, control, zerodha, strategies
+from app.api.endpoints import strategy, trades, system, control, zerodha, strategies, rl_management
 
 # Create main API router
 api_router = APIRouter()
@@ -46,6 +46,11 @@ api_router.include_router(
     zerodha.router,
     prefix="/zerodha",
     tags=["zerodha"]
+)
+
+api_router.include_router(
+    rl_management.router,
+    tags=["rl-management"]
 )
 
 @api_router.get("/")

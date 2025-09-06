@@ -28,6 +28,11 @@ class MessageType(Enum):
     HEARTBEAT = "heartbeat"
     SUBSCRIPTION_CONFIRM = "subscription_confirm"
     CONNECTION_STATUS = "connection_status"
+    # RL-specific message types
+    RL_DECISION = "rl_decision"
+    RL_TRAINING_UPDATE = "rl_training_update"
+    RL_MODEL_UPDATE = "rl_model_update"
+    RL_PERFORMANCE_UPDATE = "rl_performance_update"
 
 class SubscriptionType(Enum):
     """Subscription types for filtering messages"""
@@ -37,6 +42,11 @@ class SubscriptionType(Enum):
     TRADES = "trades"
     PATTERNS = "patterns"
     SYSTEM = "system"
+    # RL-specific subscription types
+    RL_DECISIONS = "rl_decisions"
+    RL_TRAINING = "rl_training"
+    RL_MODELS = "rl_models"
+    RL_PERFORMANCE = "rl_performance"
 
 class WebSocketConnection:
     """Represents a single WebSocket connection"""

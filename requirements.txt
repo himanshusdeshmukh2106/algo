@@ -50,3 +50,36 @@ bcrypt==4.1.2
 
 # Date/time handling
 pytz==2023.3
+
+# Reinforcement Learning Dependencies
+# Core RL frameworks
+stable-baselines3==2.2.1
+gymnasium==0.29.1
+gymnasium[classic_control]==0.29.1
+
+# Deep Learning frameworks
+torch>=2.0.0
+torchvision>=0.15.0
+torchaudio>=2.0.0
+
+# Monitoring and visualization
+tensorboard>=2.14.0
+wandb>=0.16.0
+matplotlib>=3.7.0
+seaborn>=0.12.0
+
+# Scientific computing
+scipy>=1.11.0
+scikit-learn>=1.3.0
+joblib>=1.3.0
+numba>=0.58.0
+
+# RL utilities and environments
+stable-baselines3[extra]==2.2.1
+sb3-contrib>=2.2.1
+rl-zoo3>=2.0.0
+
+# Additional ML tools
+optuna>=3.4.0
+huggingface-sb3>=2.2.1
+wandb-sb3>=0.0.5

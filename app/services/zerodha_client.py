@@ -383,7 +383,7 @@ class ZerodhaKiteClient:
             kite_symbol = self.nifty50_symbol_mapping.get(symbol)
             
             if not kite_symbol or kite_symbol not in instruments:
-                logger.warning("Symbol not found in instruments", symbol=symbol)
+                logger.warning("Symbol not found in instruments", symbol=symbol, kite_symbol=kite_symbol)
                 return []
             
             instrument_token = instruments[kite_symbol].instrument_token
@@ -392,17 +392,23 @@ class ZerodhaKiteClient:
                 session = await self._get_session()
                 
                 params = {
-                    "from": from_date.strftime("%Y-%m-%d"),
-                    "to": to_date.strftime("%Y-%m-%d"),
+                    "from": from_date.strftime("%Y-%m-%d %H:%M:%S"),
+                    "to": to_date.strftime("%Y-%m-%d %H:%M:%S"),
                     "interval": interval
                 }
                 
                 with PerformanceMonitor(logger, "get_historical_data") as monitor:
-                    url = f"{self.base_url}/instruments/historical/{instrument_token}"
+                    url = f"{self.base_url}/instruments/historical/{instrument_token}/{interval}"
+                    
+                    logger.info(f"Fetching historical data for {symbol} from {from_date} to {to_date}")
+                    logger.info(f"URL: {url}")
+                    logger.info(f"Params: {params}")
                     
                     async with session.get(url, params=params) as response:
+                        logger.info(f"Response status: {response.status}")
                         if response.status == 200:
                             data = await response.json()
+                            logger.info(f"Response data: {data}")
                             
                             if data.get("status") == "success":
                                 candles = data.get("data", {}).get("candles", [])
@@ -423,10 +429,15 @@ class ZerodhaKiteClient:
                                         formatted_candles.append(formatted_candle)
                                 
                                 monitor.add_context(candle_count=len(formatted_candles))
+                                logger.info(f"Successfully fetched {len(formatted_candles)} candles for {symbol}")
                                 return formatted_candles
-                        
+                            else:
+                                logger.error(f"API returned error: {data}")
+                                return []
                         else:
-                            raise Exception(f"Historical data request failed: {response.status}")
+                            error_text = await response.text()
+                            logger.error(f"Historical data request failed: {response.status}, {error_text}")
+                            raise Exception(f"Historical data request failed: {response.status}, {error_text}")
         
         except Exception as e:
             await error_recovery_manager.handle_error(

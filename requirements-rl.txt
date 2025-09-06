@@ -1,0 +1,58 @@
+# Core Reinforcement Learning Dependencies for NIFTY 50 Trading System
+# This file contains specific RL packages for PPO implementation
+
+# Core RL Framework - Stable Baselines3 with PPO
+stable-baselines3[extra]==2.2.1
+sb3-contrib>=2.2.1
+
+# Gymnasium (OpenAI Gym successor) for environment creation
+gymnasium[classic_control]==0.29.1
+# ale-py>=0.8.1  # Commented out to avoid version conflicts
+
+# Deep Learning Backend - PyTorch
+torch>=2.0.0,<2.2.0
+torchvision>=0.15.0,<0.17.0
+torchaudio>=2.0.0,<2.2.0
+
+# Monitoring and Visualization
+tensorboard>=2.14.0
+wandb>=0.16.0
+matplotlib>=3.7.0
+seaborn>=0.12.0
+plotly>=5.17.0
+
+# Scientific Computing for RL
+scipy>=1.11.0
+scikit-learn>=1.3.0
+numba>=0.58.0
+joblib>=1.3.0
+
+# Hyperparameter Optimization
+optuna>=3.4.0
+optuna-dashboard>=0.14.0
+
+# RL Training Utilities
+rl-zoo3>=2.0.0
+huggingface-sb3>=2.2.1
+wandb-sb3>=0.0.5
+
+# Environment Wrappers and Utilities
+shimmy>=1.3.0
+envpool>=0.8.4
+
+# Additional ML/RL Tools
+ray[tune]>=2.8.0
+hyperopt>=0.2.7
+bayesian-optimization>=1.4.3
+
+# Performance monitoring
+memory-profiler>=0.61.0
+psutil>=5.9.0
+
+# Data handling for RL
+h5py>=3.9.0
+zarr>=2.16.0
+
+# Scheduling
+schedule>=1.2.0
+pytz>=2023.3

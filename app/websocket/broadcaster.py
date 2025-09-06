@@ -45,6 +45,11 @@ class BroadcastType(Enum):
     PATTERN_UPDATE = "pattern_update"
     SYSTEM_EVENT = "system_event"
     RISK_ALERT = "risk_alert"
+    # RL-specific broadcast types
+    RL_DECISION = "rl_decision"
+    RL_TRAINING_UPDATE = "rl_training_update"
+    RL_MODEL_UPDATE = "rl_model_update"
+    RL_PERFORMANCE_UPDATE = "rl_performance_update"
 
 class RealTimeBroadcaster:
     """Manages real-time data broadcasting to WebSocket clients"""
@@ -80,6 +85,14 @@ class RealTimeBroadcaster:
         self.broadcast_tasks["statistics"] = asyncio.create_task(
             self._statistics_loop()
         )
+        
+        # Start RL broadcasting if available
+        if RL_WEBSOCKET_AVAILABLE and rl_websocket_extension:
+            try:
+                await rl_websocket_extension.start_rl_broadcasting()
+                logger.info("RL WebSocket broadcasting started")
+            except Exception as e:
+                logger.error("Failed to start RL broadcasting", error=str(e))
     
     def stop_broadcasting(self):
         """Stop all broadcasting tasks"""
@@ -88,6 +101,14 @@ class RealTimeBroadcaster:
         
         self.is_broadcasting = False
         logger.info("Stopping real-time broadcasting")
+        
+        # Stop RL broadcasting if available
+        if RL_WEBSOCKET_AVAILABLE and rl_websocket_extension:
+            try:
+                rl_websocket_extension.stop_rl_broadcasting()
+                logger.info("RL WebSocket broadcasting stopped")
+            except Exception as e:
+                logger.error("Failed to stop RL broadcasting", error=str(e))
         
         # Cancel all broadcast tasks
         for task_name, task in self.broadcast_tasks.items():
@@ -228,6 +249,86 @@ class RealTimeBroadcaster:
         
         except Exception as e:
             logger.error("Failed to broadcast risk alert", error=str(e))
+    
+    async def broadcast_rl_decision(self, decision_data: Dict[str, Any]):
+        """Broadcast RL trading decision"""
+        try:
+            message = {
+                "type": MessageType.RL_DECISION.value,
+                "decision": decision_data,
+                "timestamp": datetime.now().isoformat()
+            }
+            
+            # Broadcast to clients subscribed to RL decisions
+            await websocket_manager.broadcast(
+                message,
+                subscription_filter=SubscriptionType.RL_DECISIONS.value
+            )
+            
+            logger.info(f"Broadcasted RL decision for {decision_data.get('symbol', 'unknown')}")
+        
+        except Exception as e:
+            logger.error("Failed to broadcast RL decision", error=str(e))
+    
+    async def broadcast_rl_training_update(self, training_data: Dict[str, Any]):
+        """Broadcast RL training progress update"""
+        try:
+            message = {
+                "type": MessageType.RL_TRAINING_UPDATE.value,
+                "training": training_data,
+                "timestamp": datetime.now().isoformat()
+            }
+            
+            # Broadcast to clients subscribed to RL training
+            await websocket_manager.broadcast(
+                message,
+                subscription_filter=SubscriptionType.RL_TRAINING.value
+            )
+            
+            logger.info(f"Broadcasted RL training update: {training_data.get('status', 'unknown')}")
+        
+        except Exception as e:
+            logger.error("Failed to broadcast RL training update", error=str(e))
+    
+    async def broadcast_rl_model_update(self, model_data: Dict[str, Any]):
+        """Broadcast RL model status update"""
+        try:
+            message = {
+                "type": MessageType.RL_MODEL_UPDATE.value,
+                "model": model_data,
+                "timestamp": datetime.now().isoformat()
+            }
+            
+            # Broadcast to clients subscribed to RL models
+            await websocket_manager.broadcast(
+                message,
+                subscription_filter=SubscriptionType.RL_MODELS.value
+            )
+            
+            logger.info(f"Broadcasted RL model update: {model_data.get('model_id', 'unknown')}")
+        
+        except Exception as e:
+            logger.error("Failed to broadcast RL model update", error=str(e))
+    
+    async def broadcast_rl_performance_update(self, performance_data: Dict[str, Any]):
+        """Broadcast RL performance metrics update"""
+        try:
+            message = {
+                "type": MessageType.RL_PERFORMANCE_UPDATE.value,
+                "performance": performance_data,
+                "timestamp": datetime.now().isoformat()
+            }
+            
+            # Broadcast to clients subscribed to RL performance
+            await websocket_manager.broadcast(
+                message,
+                subscription_filter=SubscriptionType.RL_PERFORMANCE.value
+            )
+            
+            logger.info(f"Broadcasted RL performance update for {performance_data.get('symbol', 'unknown')}")
+        
+        except Exception as e:
+            logger.error("Failed to broadcast RL performance update", error=str(e))
     
     async def _tick_processing_loop(self):
         """Tick data processing loop - fetches data every 5 seconds and feeds to candle aggregator"""
@@ -400,8 +501,8 @@ class RealTimeBroadcaster:
             logger.error("Failed to broadcast portfolio update", error=str(e))
     
     def get_broadcast_status(self) -> Dict[str, Any]:
-        """Get broadcasting status"""
-        return {
+        """Get broadcasting status including RL components"""
+        status = {
             "is_broadcasting": self.is_broadcasting,
             "active_tasks": list(self.broadcast_tasks.keys()),
             "broadcast_intervals": self.broadcast_intervals,
@@ -409,6 +510,19 @@ class RealTimeBroadcaster:
             "candle_aggregator_stats": candle_aggregator.get_statistics(),
             "websocket_connections": len(websocket_manager.connections)
         }
+        
+        # Add RL broadcasting status if available
+        if RL_WEBSOCKET_AVAILABLE and rl_websocket_extension:
+            try:
+                rl_status = rl_websocket_extension.get_rl_broadcast_status()
+                status["rl_broadcasting"] = rl_status
+            except Exception as e:
+                logger.error("Failed to get RL broadcast status", error=str(e))
+                status["rl_broadcasting"] = {"error": str(e)}
+        else:
+            status["rl_broadcasting"] = {"available": False}
+        
+        return status
     
     def get_recent_candles(self, symbol: str, count: int = 100) -> List[Dict[str, Any]]:
         """Get recent candles for a symbol"""
@@ -431,3 +545,11 @@ class RealTimeBroadcaster:
 
 # Global broadcaster instance
 real_time_broadcaster = RealTimeBroadcaster()
+
+# Import and initialize RL WebSocket extension if available
+try:
+    from app.websocket.rl_broadcaster import rl_websocket_extension
+    RL_WEBSOCKET_AVAILABLE = True
+except ImportError:
+    rl_websocket_extension = None
+    RL_WEBSOCKET_AVAILABLE = False

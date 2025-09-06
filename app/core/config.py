@@ -57,6 +57,95 @@ class TradingSettings(BaseSettings):
         hour, minute = map(int, self.MARKET_CLOSE_TIME.split(":"))
         return time(hour, minute)
 
+class RLSettings(BaseSettings):
+    """Reinforcement Learning configuration settings"""
+    
+    # RL System Configuration
+    RL_ENABLED: bool = False                         # Enable RL system
+    RL_MODE: str = "HISTORICAL"                      # HISTORICAL, PAPER, LIVE
+    RL_DECISION_MAKER: bool = False                  # AI makes final trading decisions
+    
+    # Model Storage
+    MODEL_STORAGE_PATH: str = "./models"             # Path to store RL models
+    MODEL_REGISTRY_TABLE: str = "rl_models"          # Database table for model registry
+    TENSORBOARD_LOG_DIR: str = "./tensorboard_logs"  # TensorBoard logs directory
+    
+    # PPO Agent Configuration (matches design doc)
+    PPO_LEARNING_RATE: float = 3e-4                 # Learning rate
+    PPO_BATCH_SIZE: int = 64                         # Batch size
+    PPO_N_STEPS: int = 2048                          # Steps per rollout
+    PPO_GAMMA: float = 0.99                          # Discount factor
+    PPO_GAE_LAMBDA: float = 0.95                     # GAE lambda
+    PPO_CLIP_RANGE: float = 0.2                      # Clip range
+    PPO_VF_COEF: float = 0.5                         # Value function coefficient
+    PPO_ENT_COEF: float = 0.01                       # Entropy coefficient
+    PPO_NET_ARCH: str = "256,128,64"                 # Network architecture (comma-separated)
+    
+    # Training Configuration
+    TRAINING_TOTAL_TIMESTEPS: int = 100000           # Total training timesteps
+    TRAINING_EVAL_FREQ: int = 5000                   # Evaluation frequency
+    TRAINING_SAVE_FREQ: int = 10000                  # Model save frequency
+    TRAINING_LOG_FREQ: int = 1000                    # Logging frequency
+    
+    # Environment Configuration
+    ENV_INITIAL_BALANCE: float = 100000.0            # Initial portfolio balance
+    ENV_MAX_POSITION_SIZE: float = 0.1               # Maximum position size (% of portfolio)
+    ENV_TRANSACTION_COST: float = 0.001              # Transaction cost (0.1%)
+    ENV_MAX_STEPS_PER_EPISODE: int = 1000            # Maximum steps per episode
+    
+    # Reward Configuration
+    REWARD_SCALE: float = 1.0                        # Overall reward scaling
+    STRATEGY_ALIGNMENT_WEIGHT: float = 0.2           # Strategy alignment reward weight
+    RISK_ADJUSTMENT_WEIGHT: float = 0.1              # Risk adjustment reward weight
+    TRANSACTION_EFFICIENCY_WEIGHT: float = 0.1       # Transaction efficiency reward weight
+    
+    # Feature Engineering
+    RSI_PERIOD: int = 14                             # RSI calculation period
+    VOLUME_LOOKBACK_DAYS: int = 20                   # Volume average lookback period
+    FEATURE_CACHE_TTL: int = 30                      # Feature cache TTL (seconds)
+    FEATURE_VALIDATION_ENABLED: bool = True          # Enable feature validation
+    
+    # Performance Monitoring
+    PERFORMANCE_TRACKING_ENABLED: bool = True        # Enable performance tracking
+    DECISION_TRACKING_ENABLED: bool = True           # Track AI decisions
+    STRATEGY_ALIGNMENT_TRACKING: bool = True         # Track strategy alignment
+    PERFORMANCE_UPDATE_INTERVAL: int = 3600          # Performance update interval (seconds)
+    
+    # Model Management
+    MODEL_AUTO_BACKUP: bool = True                   # Auto backup models
+    MODEL_MAX_VERSIONS: int = 10                     # Maximum model versions to keep
+    MODEL_VALIDATION_REQUIRED: bool = True           # Require model validation before deployment
+    MODEL_EVALUATION_EPISODES: int = 10              # Episodes for model evaluation
+    
+    # Safety Features
+    CIRCUIT_BREAKER_ENABLED: bool = True             # Enable circuit breaker
+    MAX_DAILY_LOSS_PERCENT: float = 5.0              # Maximum daily loss (% of portfolio)
+    MAX_CONSECUTIVE_LOSSES: int = 5                   # Maximum consecutive losses
+    EMERGENCY_STOP_LOSS_PERCENT: float = 10.0        # Emergency stop loss (% of portfolio)
+    
+    # Integration Settings
+    STRATEGY_INTELLIGENCE_ENABLED: bool = True       # Use existing strategy as features
+    MARKET_PROCESSORS_ENABLED: bool = True           # Use RSI and volume processors
+    REAL_TIME_PREDICTIONS: bool = False              # Enable real-time RL predictions
+    PREDICTION_CONFIDENCE_THRESHOLD: float = 0.7     # Minimum confidence for action execution
+    
+    @property
+    def ppo_net_arch_list(self) -> List[int]:
+        """Get PPO network architecture as list of integers"""
+        return [int(x.strip()) for x in self.PPO_NET_ARCH.split(",")]
+    
+    @property
+    def model_storage_path_full(self) -> str:
+        """Get full model storage path"""
+        from pathlib import Path
+        return str(Path(self.MODEL_STORAGE_PATH).resolve())
+    
+    @property
+    def tensorboard_log_dir_full(self) -> str:
+        """Get full tensorboard log directory path"""
+        from pathlib import Path
+        return str(Path(self.TENSORBOARD_LOG_DIR).resolve())
+
 class Settings(BaseSettings):
     """
     Main application settings with comprehensive configuration.
@@ -162,6 +251,9 @@ class Settings(BaseSettings):
     # Trading Settings
     trading: TradingSettings = TradingSettings()
     
+    # Reinforcement Learning Settings
+    rl: RLSettings = RLSettings()
+    
     @field_validator("LOG_LEVEL")
     @classmethod
     def validate_log_level(cls, v):
@@ -249,6 +341,11 @@ class Settings(BaseSettings):
     def is_production(self) -> bool:
         """Check if running in production"""
         return self.ENVIRONMENT == "production"
+    
+    @property
+    def model_storage_path(self) -> str:
+        """Get model storage path for RL models"""
+        return self.rl.model_storage_path_full
 
     def migrate_config(self) -> None:
         """Migrate configuration to current version if needed"""

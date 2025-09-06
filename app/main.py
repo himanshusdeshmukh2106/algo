@@ -101,17 +101,21 @@ async def lifespan(app: FastAPI):
                     # Verify Zerodha market data service is properly initialized
                     try:
                         from app.services.zerodha_market_data import zerodha_market_data_service
+                        from app.services.zerodha_client import get_zerodha_client
                         
-                        # Check if the zerodha_market_data_service has a provider initialized
-                        if zerodha_market_data_service.zerodha_provider is not None:
-                            logger.info("Zerodha market data service is properly initialized and ready")
+                        # Get the zerodha client
+                        zerodha_client = get_zerodha_client()
+                        if zerodha_client:
+                            # Initialize the zerodha market data provider
+                            zerodha_market_data_service.initialize_zerodha_provider(zerodha_client)
+                            logger.info("Zerodha market data service provider initialized successfully")
                         else:
-                            logger.warning("Zerodha market data service provider not initialized - market data may not work")
+                            logger.warning("Zerodha client not available for market data service")
                             
                     except ImportError as ie:
                         logger.warning("Zerodha market data service not available", error=str(ie))
                     except Exception as e:
-                        logger.error("Failed to verify Zerodha market data service", error=str(e))
+                        logger.error("Failed to initialize Zerodha market data service", error=str(e))
                 else:
                     logger.warning("Zerodha integration failed to initialize - trading features may be limited")
             else:
@@ -124,6 +128,25 @@ async def lifespan(app: FastAPI):
             logger.warning("Zerodha integration initialization failed - system will continue without trading features")
     
     startup_tasks.append(initialize_zerodha())
+    
+    # Start RL training scheduler if RL is enabled
+    async def start_rl_training_scheduler():
+        try:
+            if settings.rl.RL_ENABLED:
+                logger.info("Starting RL training scheduler")
+                from app.rl_core.scheduled_training import scheduled_rl_trainer
+                scheduled_rl_trainer.start_training_scheduler()
+                logger.info("RL training scheduler started")
+            else:
+                logger.info("RL is disabled, skipping training scheduler")
+        except Exception as e:
+            await error_recovery_manager.handle_error(
+                e, ErrorCategory.SYSTEM, ErrorSeverity.MEDIUM,
+                "Startup", "start_rl_training_scheduler"
+            )
+            logger.warning("RL training scheduler failed to start")
+    
+    startup_tasks.append(start_rl_training_scheduler())
     
     # Execute all startup tasks
     try:
