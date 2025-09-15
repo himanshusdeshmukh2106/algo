@@ -110,7 +110,7 @@ async def test_reversal_with_valid_criteria():
     reversal_time = breakout_time + timedelta(minutes=2)
     
     # Strong red candle breaking back into box
-    # High volume, strong body (≥50%), closes well inside box
+    # High volume, closes well inside box
     reversal_candle = CandleDataSchema(
         symbol=symbol,
         timestamp=reversal_time,
@@ -123,8 +123,6 @@ async def test_reversal_with_valid_criteria():
     
     # Verify candle meets criteria
     candle_range = reversal_candle.high - reversal_candle.low  # 7.0
-    body_size = abs(reversal_candle.close - reversal_candle.open)  # 5.0
-    body_percentage = body_size / candle_range  # 71.4%
     
     # Check box overlap
     box_high = 2503.0
@@ -136,7 +134,6 @@ async def test_reversal_with_valid_criteria():
     
     print(f"   Reversal Candle Analysis:")
     print(f"   - Open: {reversal_candle.open} Close: {reversal_candle.close} (RED ✓)")
-    print(f"   - Body %: {body_percentage*100:.1f}% ≥ 50% ✓")
     print(f"   - Box Overlap: {overlap_percentage*100:.1f}% ≥ 20% ✓")
     print(f"   - Close inside box: {box_low} ≤ {reversal_candle.close} ≤ {box_high} ✓")
     

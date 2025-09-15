@@ -96,7 +96,7 @@ class ZerodhaKiteClient:
         self.last_instruments_update = None
         self.rate_limiter = asyncio.Semaphore(10)  # Rate limiting
         
-        # Complete NIFTY 50 Symbol mapping (50 stocks)
+        # Complete NIFTY 50 Symbol mapping (50 stocks + NIFTY 50 Index)
         self.nifty50_symbol_mapping = {
             "RELIANCE": "RELIANCE",
             "HDFCBANK": "HDFCBANK",
@@ -150,7 +150,8 @@ class ZerodhaKiteClient:
             "SBILIFE": "SBILIFE",
             "ADANIENT": "ADANIENT",
             "LTIM": "LTIM",
-            "BAJAJ-AUTO": "BAJAJ-AUTO"
+            "BAJAJ-AUTO": "BAJAJ-AUTO",
+            "NIFTY 50": "NIFTY 50"  # NIFTY 50 Index
         }
     
     async def _get_session(self) -> aiohttp.ClientSession:
@@ -282,6 +283,11 @@ class ZerodhaKiteClient:
                             instruments[instrument.tradingsymbol] = instrument
                             nifty50_found += 1
                             logger.debug(f"Found NIFTY 50 stock: {instrument.tradingsymbol}")
+                    # Also cache NIFTY 50 Index which has segment INDICES
+                    elif instrument.segment == "INDICES" and instrument.tradingsymbol == "NIFTY 50":
+                        instruments[instrument.tradingsymbol] = instrument
+                        nifty50_found += 1
+                        logger.debug(f"Found NIFTY 50 Index: {instrument.tradingsymbol}")
                 
                 except (ValueError, IndexError) as e:
                     if line_num <= 5:  # Only log first few errors
@@ -391,14 +397,19 @@ class ZerodhaKiteClient:
             async with self.rate_limiter:
                 session = await self._get_session()
                 
+                # Format dates for Zerodha API
+                from_date_str = from_date.strftime("%Y-%m-%d %H:%M:%S")
+                to_date_str = to_date.strftime("%Y-%m-%d %H:%M:%S")
+                
                 params = {
-                    "from": from_date.strftime("%Y-%m-%d"),
-                    "to": to_date.strftime("%Y-%m-%d"),
+                    "from": from_date_str,
+                    "to": to_date_str,
                     "interval": interval
                 }
                 
                 with PerformanceMonitor(logger, "get_historical_data") as monitor:
-                    url = f"{self.base_url}/instruments/historical/{instrument_token}"
+                    # Use the correct Zerodha API endpoint for historical data
+                    url = f"{self.base_url}/instruments/historical/{instrument_token}/{interval}"
                     
                     async with session.get(url, params=params) as response:
                         if response.status == 200:
@@ -426,6 +437,10 @@ class ZerodhaKiteClient:
                                 return formatted_candles
                         
                         else:
+                            error_text = await response.text()
+                            logger.error(f"Historical data request failed: {response.status}", 
+                                       status=response.status, 
+                                       error_text=error_text)
                             raise Exception(f"Historical data request failed: {response.status}")
         
         except Exception as e:

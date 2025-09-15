@@ -133,7 +133,6 @@ async def demo_complete_strategy():
         overlap_percentage = overlap_range / candle_range  # 71.4%
         
         print(f"   Red Candle: {reversal_candle.open} → {reversal_candle.close} ✓")
-        print(f"   Body: {body_percentage*100:.1f}% ≥ 50% ✓")
         print(f"   Overlap: {overlap_percentage*100:.1f}% ≥ 20% ✓")
         print(f"   Close in Box: 2498 ≤ {reversal_candle.close} ≤ 2503 ✓")
         

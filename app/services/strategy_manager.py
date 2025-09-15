@@ -20,6 +20,11 @@ from app.strategies.consolidation_breakout import (
     ConsolidationBox,
     BoxBreakoutDirection
 )
+from app.strategies.ema_trap_strategy import (
+    ema_trap_strategy,
+    TrapSignal,
+    TrapDirection
+)
 
 logger = get_logger(__name__)
 
@@ -40,9 +45,10 @@ class StrategyManager:
         self.processed_symbols: Dict[str, datetime] = {}
         self.symbol_candle_history: Dict[str, deque] = defaultdict(lambda: deque(maxlen=50))
         self.active_strategies = {
-            "consolidation_breakout": consolidation_breakout_strategy
+            "consolidation_breakout": consolidation_breakout_strategy,
+            "ema_trap": ema_trap_strategy
         }
-        self.generated_signals: List[BreakoutSignal] = []
+        self.generated_signals = []
         self.strategy_statistics = {}
         
         # Strategy execution parameters
@@ -86,7 +92,7 @@ class StrategyManager:
         except Exception as e:
             logger.error("Error stopping strategy execution", error=str(e))
     
-    async def process_candle_data(self, symbol: str, candle: CandleDataSchema) -> List[BreakoutSignal]:
+    async def process_candle_data(self, symbol: str, candle: CandleDataSchema) -> List[Any]:
         """
         Process new candle data through active trading strategies
         
@@ -129,7 +135,7 @@ class StrategyManager:
                 
                 if breakout_signal:
                     # Validate and store the signal
-                    if await self._validate_signal(breakout_signal):
+                    if await self._validate_breakout_signal(breakout_signal):
                         generated_signals.append(breakout_signal)
                         self.generated_signals.append(breakout_signal)
                         
@@ -154,7 +160,7 @@ class StrategyManager:
                                    confidence=breakout_signal.confidence.value)
                 
                 # Check for reversal target updates
-                target_update = consolidation_breakout_strategy.update_reversal_targets(symbol, latest_candle.close)
+                target_update = consolidation_breakout_strategy.update_reversal_targets(symbol, candle.close)
                 if target_update:
                     logger.info(f"Updated reversal targets for {symbol}",
                                target_state=target_update.target_state.value,
@@ -162,6 +168,39 @@ class StrategyManager:
                 
             except Exception as e:
                 logger.error(f"Error in consolidation breakout strategy for {symbol}", error=str(e))
+            
+            # Process through EMA trap strategy
+            try:
+                trap_signal = await ema_trap_strategy.analyze_symbol(symbol, candle_history)
+                
+                if trap_signal:
+                    # Validate and store the signal
+                    if await self._validate_trap_signal(trap_signal):
+                        generated_signals.append(trap_signal)
+                        self.generated_signals.append(trap_signal)
+                        
+                        # Log signal generation
+                        log_trading_event(
+                            logger, "STRATEGY_SIGNAL_GENERATED",
+                            symbol, {
+                                "strategy": "ema_trap",
+                                "entry_type": trap_signal.entry_type.value,
+                                "direction": trap_signal.direction.value,
+                                "entry_price": trap_signal.entry_price,
+                                "confidence": trap_signal.confidence.value,
+                                "adx": trap_signal.adx_value
+                            }
+                        )
+                        
+                        logger.info(f"Strategy signal generated for {symbol}",
+                                   strategy="ema_trap",
+                                   entry_type=trap_signal.entry_type.value,
+                                   direction=trap_signal.direction.value,
+                                   entry=trap_signal.entry_price,
+                                   confidence=trap_signal.confidence.value)
+                
+            except Exception as e:
+                logger.error(f"Error in EMA trap strategy for {symbol}", error=str(e))
             
             return generated_signals
             
@@ -173,11 +212,18 @@ class StrategyManager:
         """Check if current time is within active trading window"""
         current_time = datetime.now().time()
         
-        # Strategy is active from 9:18 AM to 10:30 AM
+        # Strategy is active from 9:18 AM to 10:30 AM for consolidation breakout
         strategy_start = time(9, 18)
         strategy_end = time(10, 30)
         
-        return strategy_start <= current_time <= strategy_end
+        # EMA trap strategy has different time windows
+        # Slot 1: 9:15-9:30 AM
+        # Slot 2: 10:00-11:00 AM
+        ema_trap_slot_1 = time(9, 15) <= current_time <= time(9, 30)
+        ema_trap_slot_2 = time(10, 0) <= current_time <= time(11, 0)
+        ema_trap_active = ema_trap_slot_1 or ema_trap_slot_2
+        
+        return strategy_start <= current_time <= strategy_end or ema_trap_active
     
     def _check_signal_cooldown(self, symbol: str) -> bool:
         """
@@ -192,13 +238,13 @@ class StrategyManager:
         try:
             # Get recent signals for this symbol
             recent_signals = [s for s in self.generated_signals 
-                            if s.symbol == symbol and 
-                            s.breakout_candle.timestamp > datetime.now() - timedelta(minutes=self.signal_cooldown_minutes)]
+                            if hasattr(s, 'symbol') and s.symbol == symbol and 
+                            hasattr(s, 'breakout_candle') and s.breakout_candle.timestamp > datetime.now() - timedelta(minutes=self.signal_cooldown_minutes)]
             
             # Check daily signal limit
             today_signals = [s for s in self.generated_signals 
-                           if s.symbol == symbol and 
-                           s.breakout_candle.timestamp.date() == datetime.now().date()]
+                           if hasattr(s, 'symbol') and s.symbol == symbol and 
+                           hasattr(s, 'breakout_candle') and s.breakout_candle.timestamp.date() == datetime.now().date()]
             
             if len(today_signals) >= self.max_signals_per_symbol:
                 logger.debug(f"Daily signal limit reached for {symbol}", 
@@ -218,9 +264,9 @@ class StrategyManager:
             logger.error(f"Error checking signal cooldown for {symbol}", error=str(e))
             return True  # Allow signal on error
     
-    async def _validate_signal(self, signal: BreakoutSignal) -> bool:
+    async def _validate_breakout_signal(self, signal: BreakoutSignal) -> bool:
         """
-        Validate trading signal before acceptance
+        Validate breakout trading signal before acceptance
         
         Args:
             signal: BreakoutSignal to validate
@@ -269,7 +315,61 @@ class StrategyManager:
             return True
             
         except Exception as e:
-            logger.error(f"Error validating signal for {signal.symbol}", error=str(e))
+            logger.error(f"Error validating breakout signal for {signal.symbol}", error=str(e))
+            return False
+    
+    async def _validate_trap_signal(self, signal: TrapSignal) -> bool:
+        """
+        Validate trap trading signal before acceptance
+        
+        Args:
+            signal: TrapSignal to validate
+            
+        Returns:
+            True if signal is valid, False otherwise
+        """
+        try:
+            # Basic signal validation
+            if signal.entry_price <= 0 or signal.stop_loss <= 0 or signal.target <= 0:
+                logger.warning(f"Invalid signal prices for {signal.symbol}",
+                             entry=signal.entry_price,
+                             stop_loss=signal.stop_loss,
+                             target=signal.target)
+                return False
+            
+            # Risk-reward validation
+            if signal.direction == TrapDirection.UPWARD:
+                risk = signal.entry_price - signal.stop_loss
+                reward = signal.target - signal.entry_price
+            else:
+                risk = signal.stop_loss - signal.entry_price
+                reward = signal.entry_price - signal.target
+            
+            if risk <= 0 or reward <= 0:
+                logger.warning(f"Invalid risk-reward calculation for {signal.symbol}",
+                             risk=risk, reward=reward)
+                return False
+            
+            actual_rr_ratio = reward / risk
+            if abs(actual_rr_ratio - signal.risk_reward_ratio) > 0.1:  # Allow 10% tolerance
+                logger.warning(f"Risk-reward ratio mismatch for {signal.symbol}",
+                             expected=signal.risk_reward_ratio,
+                             actual=actual_rr_ratio)
+                return False
+            
+            # ADX validation
+            if not (20 <= signal.adx_value <= 36):
+                logger.warning(f"ADX out of range for {signal.symbol}",
+                             adx=signal.adx_value,
+                             required="20-36")
+                return False
+            
+            # Additional validation can be added here
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error validating trap signal for {signal.symbol}", error=str(e))
             return False
     
     async def _update_strategy_statistics(self):
@@ -278,8 +378,12 @@ class StrategyManager:
             # Get statistics from consolidation breakout strategy
             cb_stats = await consolidation_breakout_strategy.get_strategy_statistics()
             
+            # Get statistics from EMA trap strategy
+            et_stats = await ema_trap_strategy.get_strategy_statistics()
+            
             self.strategy_statistics = {
                 "consolidation_breakout": cb_stats,
+                "ema_trap": et_stats,
                 "overall": {
                     "total_symbols_processed": len(self.processed_symbols),
                     "total_signals_generated": len(self.generated_signals),
@@ -298,7 +402,7 @@ class StrategyManager:
             
             # Recent activity summary
             recent_signals = [s for s in self.generated_signals 
-                            if s.breakout_candle.timestamp > datetime.now() - timedelta(hours=1)]
+                            if hasattr(s, 'breakout_candle') and s.breakout_candle.timestamp > datetime.now() - timedelta(hours=1)]
             
             active_boxes = consolidation_breakout_strategy.get_active_boxes()
             
@@ -332,13 +436,13 @@ class StrategyManager:
                 "timestamp": datetime.now().isoformat()
             }
     
-    def get_recent_signals(self, limit: int = 20) -> List[BreakoutSignal]:
+    def get_recent_signals(self, limit: int = 20) -> List[Any]:
         """Get most recent trading signals"""
         return self.generated_signals[-limit:] if self.generated_signals else []
     
-    def get_symbol_signals(self, symbol: str) -> List[BreakoutSignal]:
+    def get_symbol_signals(self, symbol: str) -> List[Any]:
         """Get all signals for a specific symbol"""
-        return [s for s in self.generated_signals if s.symbol == symbol]
+        return [s for s in self.generated_signals if hasattr(s, 'symbol') and s.symbol == symbol]
     
     def get_active_consolidation_boxes(self) -> Dict[str, ConsolidationBox]:
         """Get all active consolidation boxes across strategies"""

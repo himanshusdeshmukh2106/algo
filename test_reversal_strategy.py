@@ -189,7 +189,7 @@ async def test_complete_strategy_with_reversal():
         
         print(f"   Reversal Candle: {reversal_time.strftime('%H:%M')}")
         print(f"      Open: {reversal_candle.open:.2f} Close: {reversal_candle.close:.2f} (Red candle)")
-        print(f"      Body %: {body_percentage*100:.1f}% (Threshold: ≥50%)")
+        print(f"      Body %: {body_percentage*100:.1f}%")
         print(f"      Range in box: Checking 20% requirement...")
         
         # Test reversal entry
@@ -242,7 +242,6 @@ async def test_complete_strategy_with_reversal():
         else:
             print(f"   ❌ No reversal signal generated")
             print(f"   Possible reasons:")
-            print(f"   - Candle not strong enough (body < 50%)")
             print(f"   - Less than 20% of candle in box")
             print(f"   - Wrong candle color")
             print(f"   - No swing point found")
@@ -290,7 +289,6 @@ async def test_complete_strategy_with_reversal():
     print(f"   ✅ Strong Breakout Entry (ADX ≥ 21)")
     print(f"   ✅ Weak Breakout Detection (ADX < 21)")
     print(f"   ✅ Reversal Monitoring (15 candles)")
-    print(f"   ✅ Strong Candle Validation (≥ 50% body)")
     print(f"   ✅ 20% Box Break-in Requirement")
     print(f"   ✅ Candle Color Validation")
     print(f"   ✅ Swing High/Low Detection (N=2, 15 lookback)")
