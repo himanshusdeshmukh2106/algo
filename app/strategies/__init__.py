@@ -2,8 +2,11 @@
 Trading Strategies Module for NIFTY 50 Trading System
 
 This module contains various trading strategies including:
+- VWAP Crossover Strategy (Module 1)
+- VWAP Mean Reversion Strategy (Module 2)
 - Consolidation Breakout Strategy
 - EMA Trap Strategy
+- Regime Detection Strategy
 - Pattern-based trading strategies
 - Signal generation and validation
 """
@@ -23,6 +26,28 @@ from .ema_trap_strategy import (
     ema_trap_strategy
 )
 
+from .regime_detection_strategy import (
+    RegimeDetectionStrategy,
+    RegimeSignal,
+    MarketRegime,
+    ActiveModule,
+    regime_detection_strategy
+)
+
+from .vwap_crossover_strategy import (
+    VWAPCrossoverStrategy,
+    VWAPCrossoverSignal,
+    VWAPCrossoverSignalType,
+    vwap_crossover_strategy
+)
+
+from .vwap_mean_reversion_strategy import (
+    VWAPMeanReversionStrategy,
+    VWAPMeanReversionSignal,
+    VWAPMeanReversionSignalType,
+    vwap_mean_reversion_strategy
+)
+
 __all__ = [
     "ConsolidationBreakoutStrategy",
     "ConsolidationBox", 
@@ -32,5 +57,18 @@ __all__ = [
     "EMATrapStrategy",
     "TrapSignal",
     "TrapDirection",
-    "ema_trap_strategy"
+    "ema_trap_strategy",
+    "RegimeDetectionStrategy",
+    "RegimeSignal",
+    "MarketRegime",
+    "ActiveModule",
+    "regime_detection_strategy",
+    "VWAPCrossoverStrategy",
+    "VWAPCrossoverSignal",
+    "VWAPCrossoverSignalType",
+    "vwap_crossover_strategy",
+    "VWAPMeanReversionStrategy",
+    "VWAPMeanReversionSignal",
+    "VWAPMeanReversionSignalType",
+    "vwap_mean_reversion_strategy"
 ]

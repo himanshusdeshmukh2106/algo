@@ -29,7 +29,7 @@ import pandas as pd
 import json
 
 # Add the app directory to the path
-sys.path.append('.')
+sys.path.append('.)
 
 # Import logging from app core
 from app.core.logging import setup_logging, get_logger
